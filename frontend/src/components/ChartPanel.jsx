@@ -18,6 +18,7 @@ import {
 } from '../format.js'
 import CoinIcon from './CoinIcon.jsx'
 import CoinPicker from './CoinPicker.jsx'
+import TopTraderStrip from './TopTraderStrip.jsx'
 import { loadTrendStore, saveTrendStore, rayPoints, keepView, TREND_OPTS } from '../trendlines.js'
 import {
   loadAlertStore,
@@ -1182,6 +1183,7 @@ export default function ChartPanel({
           ))}
         </div>
       )}
+      <TopTraderStrip coin={coin} onSelectVault={onSelectVault} />
       {coin && (fillVaults.length > 0 || hasMyTrades) && (
         <div className="marker-strip">
           <span className="peer-strip-label">Trades:</span>

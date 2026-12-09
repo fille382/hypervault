@@ -45,6 +45,15 @@ class HLInfo:
     async def aclose(self) -> None:
         await self._client.aclose()
 
+    def _prune(self, now: float) -> None:
+        while self._spent and now - self._spent[0][0] > 60:
+            self._spent_total -= self._spent.popleft()[1]
+
+    def budget_used(self) -> int:
+        """Weight spent in the last minute — background jobs check this to back off."""
+        self._prune(time.time())
+        return self._spent_total
+
     def _spend(self, weight: int) -> None:
         """Reserve `weight` from the sliding 1-minute read budget, or refuse.
 
@@ -54,8 +63,7 @@ class HLInfo:
         reads keep working while the background pollers are saturated.
         """
         now = time.time()
-        while self._spent and now - self._spent[0][0] > 60:
-            self._spent_total -= self._spent.popleft()[1]
+        self._prune(now)
         limit = READ_BUDGET_PER_MIN if weight < _DEFAULT_WEIGHT else HEAVY_BUDGET_PER_MIN
         if self._spent_total + weight > limit:
             raise HLRateLimited(

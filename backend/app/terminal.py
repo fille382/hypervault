@@ -354,6 +354,46 @@ class Console:
         print(table(["#", "address", "name", "PnL", "ROI", "volume", "acct value"], rows, align="rllrrrr"))
         print(dim(f"window={window} sort={sort} — 'trader <address>' for a profile, 'vault <address>' to follow"))
 
+    def cmd_positioning(self, args: list[str]) -> None:
+        coin = args[0]
+        p = self.api("GET", f"/api/positioning/{coin}")
+        if not p.get("supported"):
+            print(dim("builder-dex coins aren't scanned — main-dex coins only"))
+            return
+        cohort = p.get("cohort") or {}
+        lo, sh = p.get("long") or {}, p.get("short") or {}
+        total = (lo.get("notional") or 0.0) + (sh.get("notional") or 0.0)
+        head = f"top {cohort.get('size')} by {cohort.get('window')} {cohort.get('sort')} on {bold(coin)}: "
+        if total:
+            pct = (lo.get("notional") or 0.0) / total
+            print(
+                head
+                + green(f"{lo.get('count')} long {fmt_usd(lo.get('notional'))}")
+                + f"  {pct * 100:.0f}% / {100 - pct * 100:.0f}%  "
+                + red(f"{sh.get('count')} short {fmt_usd(sh.get('notional'))}")
+            )
+            print(dim(f"avg entry  long {fmt_px(lo.get('avgEntry'))}  short {fmt_px(sh.get('avgEntry'))}"))
+        else:
+            print(head + dim("nobody holds it"))
+        rows = [
+            [
+                f"#{h.get('rank')}",
+                h.get("address", "—"),
+                h.get("name") or dim("—"),
+                fmt_side(h.get("side")),
+                fmt_usd(h.get("notional")),
+                fmt_px(h.get("entryPx")),
+                fmt_usd(h.get("unrealizedPnl"), signed=True, colored=True),
+            ]
+            for h in p.get("holders") or []
+        ]
+        if rows:
+            print(table(["rank", "address", "name", "side", "notional", "entry", "uPnL"], rows, align="rlllrrr"))
+        note = f"{p.get('walletsScanned')}/{cohort.get('size')} wallets scanned"
+        if p.get("sweeping"):
+            note += f" — sweep in progress ({p.get('sweepProgress')}/{cohort.get('size')}), try again shortly"
+        print(dim(note))
+
     def cmd_meta(self, args: list[str]) -> None:
         needle = args[0].upper() if args else None
         metas = self.api("GET", "/api/meta")
@@ -562,6 +602,7 @@ COMMANDS: dict[str, tuple] = {
     "vault": (Console.cmd_vault, "vault [0x…]", "a vault/wallet's positions (default: HyperGrowth)"),
     "trader": (Console.cmd_trader, "trader <0x…>", "profile: win rate, top markets, 7d PnL spark"),
     "leaderboard": (Console.cmd_leaderboard, "leaderboard [day|week|month|allTime] [pnl|roi|vlm]", "top traders"),
+    "positioning": (Console.cmd_positioning, "positioning <coin>", "how the top-100 (30d PnL) wallets are positioned"),
     "meta": (Console.cmd_meta, "meta [search]", "markets: mark price, 24h move, open interest"),
     "candles": (Console.cmd_candles, "candles <coin> [interval] [bars]", "OHLC summary + sparkline"),
     "book": (Console.cmd_book, "book <coin> [levels]", "live order book"),
@@ -576,7 +617,7 @@ COMMANDS: dict[str, tuple] = {
     "logs": (Console.cmd_logs, "logs [n]", "recent backend log lines"),
     "exit": (Console.cmd_exit, "exit", "quit (embedded backend stops too)"),
 }
-ALIASES = {"quit": "exit", "q": "exit", "h": "help", "?": "help", "lb": "leaderboard",
+ALIASES = {"quit": "exit", "q": "exit", "h": "help", "?": "help", "lb": "leaderboard", "pos": "positioning",
            "positions": "account", "acct": "account", "trades": "tape", "chart": "candles"}
 
 

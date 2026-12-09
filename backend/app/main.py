@@ -33,6 +33,7 @@ from .hl_info import (
 from .hl_trade import HLTrader, TradingNotConfigured, UpstreamRateLimited
 from .hl_ws import HLWebSocketFeed, parse_book
 from .leaderboard import METRICS as LB_METRICS, WINDOWS as LB_WINDOWS, LeaderboardCache
+from .positioning import TopTraderPositioning
 from .models import (
     ArmRequest,
     CloseRequest,
@@ -58,6 +59,9 @@ fill_store = FillStore(BACKEND_DIR / "data" / "trades.db")
 ws_feed = HLWebSocketFeed(settings.base_url)
 # Top-traders leaderboard (mainnet-only upstream), cached & trimmed in memory.
 leaderboard_cache = LeaderboardCache()
+# Where the leaderboard's top wallets are positioned, per coin. Sweeps lazily —
+# only while someone is looking at it.
+positioning = TopTraderPositioning(info, leaderboard_cache)
 
 
 async def _prefetch_leaderboard() -> None:
@@ -83,6 +87,7 @@ async def lifespan(_app: FastAPI):
     prefetch = asyncio.create_task(_prefetch_leaderboard())
     yield
     prefetch.cancel()
+    await positioning.aclose()
     await ws_feed.stop()
     await info.aclose()
     await leaderboard_cache.aclose()
@@ -425,6 +430,21 @@ async def leaderboard(
         return await leaderboard_cache.top(window, sort, limit, max(0.0, float(minAccountValue)))
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=502, detail=f"Leaderboard unavailable: {exc}") from exc
+
+
+@app.get("/api/positioning/{coin}")
+async def top_trader_positioning(coin: str):
+    """How the top-100 wallets by 30-day PnL are positioned on `coin`.
+
+    Long vs short notional, counts, size-weighted average entries and the
+    biggest holders. Data comes from a slow background sweep (started by the
+    first request, paused when nobody asks for 10 minutes), so the first call
+    returns partial numbers with `sweeping: true` while it fills in.
+    """
+    coin = coin.strip()
+    if not coin or len(coin) > 40:
+        raise HTTPException(status_code=400, detail="invalid coin")
+    return positioning.coin(coin)
 
 
 @app.get("/api/trader/{address}")

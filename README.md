@@ -35,6 +35,12 @@ your backend is running (see [The live site](#the-live-site) below).
   or volume over 24h/7d/30d/all-time, expand a row for win rate, average hold time,
   favourite markets and a PnL sparkline, then follow any wallet with one click — it
   gets the full vault treatment above.
+- **Top-trader positioning** — a strip under the chart header shows how the top 100
+  wallets by 30-day PnL sit on the charted coin: long vs short notional, trader counts,
+  average entries, and (▾ holders) the biggest positions — click one to view that wallet.
+  The backend looks those wallets up in a slow background sweep (~100 request weight/min
+  for ~2 min, every 5 min, and only while someone is looking), backing off when the rest
+  of the app is busy. Main-dex coins only.
 - **Copy-trading** — Mirror any position with your own size/leverage, partial closes,
   take-profit/stop-loss triggers, spot buys, all behind the safety rails below.
 

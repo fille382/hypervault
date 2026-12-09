@@ -92,3 +92,7 @@ export const setTpsl = (payload) => post('/api/tpsl', payload)
 
 export const setCredentials = (payload) => post('/api/credentials', payload)
 export const clearCredentials = () => post('/api/credentials/clear', {})
+// How the top-100 wallets by 30-day PnL are positioned on a coin (long vs short
+// notional, average entries, biggest holders). Main-dex coins only.
+export const getPositioning = (coin) =>
+  fetch(API_BASE + `/api/positioning/${encodeURIComponent(coin)}`).then(handle)
