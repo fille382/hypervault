@@ -182,6 +182,7 @@ export default function ChartPanel({
   myFills = [],
   onTimeframe,
   onSelectVault,
+  onFollowVault,
   meta = {},
   onSelectCoin,
 }) {
@@ -1163,8 +1164,8 @@ export default function ChartPanel({
             <button
               key={p.vaultAddress}
               className="peer-chip"
-              title={`${peerLabel(p)} — view this vault`}
-              onClick={() => onSelectVault?.(p.vaultAddress)}
+              title={`${peerLabel(p)} — add to your saved wallets`}
+              onClick={() => onFollowVault?.(p.vaultAddress, p.vaultName)}
             >
               <span
                 className="peer-dot"

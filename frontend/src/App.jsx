@@ -519,6 +519,7 @@ export default function App() {
           onSubmitAddress={onSubmitAddress}
           savedVaults={savedVaults}
           onRemoveVault={removeVault}
+          onFollowAddress={followAddress}
           onMirror={openMirror}
           onTradeCoin={openNewTrade}
           selectedCoin={selectedCoin}
