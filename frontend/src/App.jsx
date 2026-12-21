@@ -392,10 +392,38 @@ export default function App() {
     }
   }, [savedVaults, showToast, fillsHours, fillsLimit, visible])
 
+  // Auto-loaded top traders for the selected coin (temporary, not persisted).
+  const [topTradersForCoin, setTopTradersForCoin] = useState([])
+  useEffect(() => {
+    if (!selectedCoin || !fills.length) {
+      setTopTradersForCoin([])
+      return
+    }
+    // Find the top 4 traders by notional volume in the last 72h for this coin.
+    const traderVol = new Map()
+    for (const f of fills) {
+      if (f.coin !== selectedCoin) continue
+      const key = f.address.toLowerCase()
+      const current = traderVol.get(key) || { address: f.address, vault: f.vault, notional: 0 }
+      current.notional += (f.sz || 0) * (f.px || 0)
+      traderVol.set(key, current)
+    }
+    // Find positions from the top traders to show on chart.
+    const topTraders = [...traderVol.values()]
+      .sort((a, b) => b.notional - a.notional)
+      .slice(0, 4)
+      .map((t) => {
+        const pos = (peerPositions[t.address.toLowerCase()] || []).find((p) => p.coin === selectedCoin)
+        return pos ? { ...pos, vaultAddress: t.address, vaultName: t.vault, temporary: true } : null
+      })
+      .filter(Boolean)
+    setTopTradersForCoin(topTraders)
+  }, [selectedCoin, fills, peerPositions])
+
   // Other vaults' open positions on the currently charted coin.
   const peersOnCoin = useMemo(() => {
     if (!selectedCoin) return []
-    return savedVaults
+    const saved = savedVaults
       .filter((s) => s.address.toLowerCase() !== activeAddress.toLowerCase())
       .map((s) => {
         const pos = (peerPositions[s.address.toLowerCase()] || []).find(
@@ -404,7 +432,11 @@ export default function App() {
         return pos ? { ...pos, vaultAddress: s.address, vaultName: s.name } : null
       })
       .filter(Boolean)
-  }, [savedVaults, activeAddress, peerPositions, selectedCoin])
+    // Merge saved peers with temporarily loaded top traders, avoiding duplicates.
+    const savedAddrs = new Set(saved.map((p) => p.vaultAddress.toLowerCase()))
+    const temp = topTradersForCoin.filter((t) => !savedAddrs.has(t.vaultAddress.toLowerCase()))
+    return [...saved, ...temp]
+  }, [savedVaults, activeAddress, peerPositions, selectedCoin, topTradersForCoin])
 
   const onSubmitAddress = (addr) => {
     // Accept a bare 0x address OR a full Hyperliquid vault URL (extract the address).
