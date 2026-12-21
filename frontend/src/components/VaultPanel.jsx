@@ -18,6 +18,7 @@ export default function VaultPanel({
   onSubmitAddress,
   savedVaults = [],
   onRemoveVault,
+  onFollowAddress,
   onMirror,
   onTradeCoin,
   selectedCoin,
@@ -69,6 +70,7 @@ export default function VaultPanel({
           myFills={myFills}
           onTimeframe={onTimeframe}
           onSelectVault={onSubmitAddress}
+          onFollowVault={onFollowAddress}
           meta={meta}
           onSelectCoin={onSelectCoin}
         />

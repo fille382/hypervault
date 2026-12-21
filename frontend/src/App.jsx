@@ -342,51 +342,88 @@ export default function App() {
     const nameByAddr = {}
     for (const s of savedVaults) nameByAddr[s.address.toLowerCase()] = s.name
     let cancelled = false
-    const load = () =>
-      getFills(savedVaults.map((s) => s.address), fillsHours, fillsLimit)
-        .then((r) => {
-          if (cancelled) return
-          const list = (r.fills || []).map((f) => ({
-            ...f,
-            vault: nameByAddr[f.address.toLowerCase()] || shortAddr(f.address),
-          }))
-          setFills(list)
-          const keys = new Set(list.map(fillKey))
-          const prev = seenFillsRef.current
-          seenFillsRef.current = keys
-          const prevAddrs = trackedAddrsRef.current
-          trackedAddrsRef.current = new Set(savedVaults.map((s) => s.address.toLowerCase()))
-          if (!prev) return // first load is history, not breaking news
-          // One toast per new fill, oldest first so they queue in trade order.
-          // The toast queue paces the display; if a poll brings a real flood,
-          // everything past the first few is summarized in a single closer.
-          const fresh = list.filter(
-            (f) => !prev.has(fillKey(f)) && prevAddrs.has(f.address.toLowerCase()),
+    let pollTimeout = null
+    const load = async () => {
+      try {
+        const r = await getFills(savedVaults.map((s) => s.address), fillsHours, fillsLimit)
+        if (cancelled) return
+        const list = (r.fills || []).map((f) => ({
+          ...f,
+          vault: nameByAddr[f.address.toLowerCase()] || shortAddr(f.address),
+        }))
+        setFills(list)
+        const keys = new Set(list.map(fillKey))
+        const prev = seenFillsRef.current
+        seenFillsRef.current = keys
+        const prevAddrs = trackedAddrsRef.current
+        trackedAddrsRef.current = new Set(savedVaults.map((s) => s.address.toLowerCase()))
+        if (!prev) return // first load is history, not breaking news
+        // One toast per new fill, oldest first so they queue in trade order.
+        // The toast queue paces the display; if a poll brings a real flood,
+        // everything past the first few is summarized in a single closer.
+        const fresh = list.filter(
+          (f) => !prev.has(fillKey(f)) && prevAddrs.has(f.address.toLowerCase()),
+        )
+        const shown = fresh.slice(0, FILL_TOASTS_MAX)
+        for (const f of shown.reverse()) {
+          showToast(
+            'info',
+            `${f.vault} ${f.dir || (f.side === 'buy' ? 'Buy' : 'Sell')} ${fmtNum(f.sz)} ${coinLabel(f.coin)} @ ${fmtPrice(f.px)}`,
           )
-          const shown = fresh.slice(0, FILL_TOASTS_MAX)
-          for (const f of shown.reverse()) {
-            showToast(
-              'info',
-              `${f.vault} ${f.dir || (f.side === 'buy' ? 'Buy' : 'Sell')} ${fmtNum(f.sz)} ${coinLabel(f.coin)} @ ${fmtPrice(f.px)}`,
-            )
-          }
-          if (fresh.length > FILL_TOASTS_MAX) {
-            showToast('info', `…and ${fresh.length - FILL_TOASTS_MAX} more trades in the activity feed`)
-          }
-        })
-        .catch(() => {})
+        }
+        if (fresh.length > FILL_TOASTS_MAX) {
+          showToast('info', `…and ${fresh.length - FILL_TOASTS_MAX} more trades in the activity feed`)
+        }
+      } catch {
+        /* transient failure — retry on next poll */
+      }
+    }
     load()
-    const id = setInterval(load, FILLS_POLL_MS)
+    const scheduleNext = () => {
+      if (!cancelled) {
+        pollTimeout = setTimeout(scheduleNext, FILLS_POLL_MS)
+        load()
+      }
+    }
+    pollTimeout = setTimeout(scheduleNext, FILLS_POLL_MS)
     return () => {
       cancelled = true
-      clearInterval(id)
+      if (pollTimeout) clearTimeout(pollTimeout)
     }
   }, [savedVaults, showToast, fillsHours, fillsLimit, visible])
+
+  // Auto-loaded top traders for the selected coin (temporary, not persisted).
+  const [topTradersForCoin, setTopTradersForCoin] = useState([])
+  useEffect(() => {
+    if (!selectedCoin || !fills.length) {
+      setTopTradersForCoin([])
+      return
+    }
+    // Find the top 4 traders by notional volume in the last 72h for this coin.
+    const traderVol = new Map()
+    for (const f of fills) {
+      if (f.coin !== selectedCoin) continue
+      const key = f.address.toLowerCase()
+      const current = traderVol.get(key) || { address: f.address, vault: f.vault, notional: 0 }
+      current.notional += (f.sz || 0) * (f.px || 0)
+      traderVol.set(key, current)
+    }
+    // Find positions from the top traders to show on chart.
+    const topTraders = [...traderVol.values()]
+      .sort((a, b) => b.notional - a.notional)
+      .slice(0, 4)
+      .map((t) => {
+        const pos = (peerPositions[t.address.toLowerCase()] || []).find((p) => p.coin === selectedCoin)
+        return pos ? { ...pos, vaultAddress: t.address, vaultName: t.vault, temporary: true } : null
+      })
+      .filter(Boolean)
+    setTopTradersForCoin(topTraders)
+  }, [selectedCoin, fills, peerPositions])
 
   // Other vaults' open positions on the currently charted coin.
   const peersOnCoin = useMemo(() => {
     if (!selectedCoin) return []
-    return savedVaults
+    const saved = savedVaults
       .filter((s) => s.address.toLowerCase() !== activeAddress.toLowerCase())
       .map((s) => {
         const pos = (peerPositions[s.address.toLowerCase()] || []).find(
@@ -395,7 +432,11 @@ export default function App() {
         return pos ? { ...pos, vaultAddress: s.address, vaultName: s.name } : null
       })
       .filter(Boolean)
-  }, [savedVaults, activeAddress, peerPositions, selectedCoin])
+    // Merge saved peers with temporarily loaded top traders, avoiding duplicates.
+    const savedAddrs = new Set(saved.map((p) => p.vaultAddress.toLowerCase()))
+    const temp = topTradersForCoin.filter((t) => !savedAddrs.has(t.vaultAddress.toLowerCase()))
+    return [...saved, ...temp]
+  }, [savedVaults, activeAddress, peerPositions, selectedCoin, topTradersForCoin])
 
   const onSubmitAddress = (addr) => {
     // Accept a bare 0x address OR a full Hyperliquid vault URL (extract the address).
@@ -519,6 +560,7 @@ export default function App() {
           onSubmitAddress={onSubmitAddress}
           savedVaults={savedVaults}
           onRemoveVault={removeVault}
+          onFollowAddress={followAddress}
           onMirror={openMirror}
           onTradeCoin={openNewTrade}
           selectedCoin={selectedCoin}
@@ -557,6 +599,8 @@ export default function App() {
             onSubmitAddress(addr)
             setShowTopTraders(false)
           }}
+          selectedCoin={selectedCoin}
+          fills={fills}
         />
       )}
       {trade && (
