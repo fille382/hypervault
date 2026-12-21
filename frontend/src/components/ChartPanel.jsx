@@ -1165,10 +1165,7 @@ export default function ChartPanel({
               key={p.vaultAddress}
               className="peer-chip"
               title={`${peerLabel(p)} — view this wallet`}
-              onClick={() => {
-                onFollowVault?.(p.vaultAddress, p.vaultName)
-                onSelectVault?.(p.vaultAddress)
-              }}
+              onClick={() => onSelectVault?.(p.vaultAddress)}
             >
               <span
                 className="peer-dot"
