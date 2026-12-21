@@ -168,7 +168,13 @@ export default function VaultPanel({
                   </>
                 )}
               </div>
-              <span className="following-tag">Following</span>
+              {savedVaults?.some((s) => s.address.toLowerCase() === vault?.address?.toLowerCase()) ? (
+                <span className="following-tag">Following</span>
+              ) : (
+                <button className="follow-btn" onClick={() => onFollowAddress?.(vault?.address, vault?.name)}>
+                  Follow
+                </button>
+              )}
               <span className="vault-addr">
                 {shortAddr(vault?.address)} ·{' '}
                 <button className="linkish" onClick={() => setEditing(true)}>

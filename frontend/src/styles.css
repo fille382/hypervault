@@ -506,6 +506,21 @@ button {
   padding: 3px 8px;
   border-radius: 6px;
 }
+.follow-btn {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--green);
+  border: 1px solid var(--green-line);
+  background: transparent;
+  padding: 3px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.follow-btn:hover {
+  background: var(--green-dim);
+}
 .vault-addr {
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   font-size: 12px;
