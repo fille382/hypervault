@@ -237,7 +237,7 @@ export default function AccountPanel({
               }
               rows.push(
                 <div
-                  key={`${f.address}-${f.hash}-${f.coin}-${f.side}`}
+                  key={`${f.address}-${f.hash}-${f.time}-${f.coin}-${f.side}`}
                   className={`activity-row clickable${f.coin === selectedCoin ? ' selected' : ''}`}
                   title={`Show ${f.coin} on chart`}
                   onClick={() => onSelectCoin?.(f.coin)}
