@@ -221,34 +221,50 @@ export default function AccountPanel({
               if (el.scrollHeight - el.scrollTop - el.clientHeight < 60) onLoadMoreFills?.()
             }}
           >
-            {fills.map((f) => (
-              <div
-                key={`${f.address}-${f.hash}-${f.time}-${f.sz}`}
-                className={`activity-row clickable${f.coin === selectedCoin ? ' selected' : ''}`}
-                title={`Show ${f.coin} on chart`}
-                onClick={() => onSelectCoin?.(f.coin)}
-              >
-                <span className="act-time num" title={new Date(f.time).toLocaleString()}>
-                  {fmtFillTime(f.time)}
-                </span>
-                <CoinIcon coin={f.coin} size={20} className="act-icon" />
-                <div className="act-body">
-                  <span className="act-vault" title={f.address}>
-                    {f.vault}
+            {fills.reduce((rows, f, i) => {
+              // Stack partial fills from the same order: skip if the previous fill has
+              // the same address, hash, coin, side, and direction (partial fills only change px/sz).
+              const prev = fills[i - 1]
+              if (
+                prev &&
+                prev.address === f.address &&
+                prev.hash === f.hash &&
+                prev.coin === f.coin &&
+                prev.side === f.side &&
+                (prev.dir || '') === (f.dir || '')
+              ) {
+                return rows // skip this fill, it's already shown as part of the previous one
+              }
+              rows.push(
+                <div
+                  key={`${f.address}-${f.hash}-${f.coin}-${f.side}`}
+                  className={`activity-row clickable${f.coin === selectedCoin ? ' selected' : ''}`}
+                  title={`Show ${f.coin} on chart`}
+                  onClick={() => onSelectCoin?.(f.coin)}
+                >
+                  <span className="act-time num" title={new Date(f.time).toLocaleString()}>
+                    {fmtFillTime(f.time)}
                   </span>
-                  <span className={`act-text ${f.side === 'buy' ? 'act-buy' : 'act-sell'}`}>
-                    {f.dir || (f.side === 'buy' ? 'Buy' : 'Sell')} {fmtNum(f.sz)} {coinLabel(f.coin)}{' '}
-                    @ {fmtPrice(f.px)}
-                    {f.closedPnl != null && Math.abs(f.closedPnl) >= 0.01 && (
-                      <span className={f.closedPnl >= 0 ? 'pos' : 'neg'}>
-                        {' '}
-                        ({fmtSignedUsd(f.closedPnl)})
-                      </span>
-                    )}
-                  </span>
-                </div>
-              </div>
-            ))}
+                  <CoinIcon coin={f.coin} size={20} className="act-icon" />
+                  <div className="act-body">
+                    <span className="act-vault" title={f.address}>
+                      {f.vault}
+                    </span>
+                    <span className={`act-text ${f.side === 'buy' ? 'act-buy' : 'act-sell'}`}>
+                      {f.dir || (f.side === 'buy' ? 'Buy' : 'Sell')} {fmtNum(f.sz)} {coinLabel(f.coin)}{' '}
+                      @ {fmtPrice(f.px)}
+                      {f.closedPnl != null && Math.abs(f.closedPnl) >= 0.01 && (
+                        <span className={f.closedPnl >= 0 ? 'pos' : 'neg'}>
+                          {' '}
+                          ({fmtSignedUsd(f.closedPnl)})
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                </div>,
+              )
+              return rows
+            }, [])}
             {fillsMaxed && <div className="activity-foot">— showing the last 30 days —</div>}
           </div>
         )}

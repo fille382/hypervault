@@ -342,44 +342,53 @@ export default function App() {
     const nameByAddr = {}
     for (const s of savedVaults) nameByAddr[s.address.toLowerCase()] = s.name
     let cancelled = false
-    const load = () =>
-      getFills(savedVaults.map((s) => s.address), fillsHours, fillsLimit)
-        .then((r) => {
-          if (cancelled) return
-          const list = (r.fills || []).map((f) => ({
-            ...f,
-            vault: nameByAddr[f.address.toLowerCase()] || shortAddr(f.address),
-          }))
-          setFills(list)
-          const keys = new Set(list.map(fillKey))
-          const prev = seenFillsRef.current
-          seenFillsRef.current = keys
-          const prevAddrs = trackedAddrsRef.current
-          trackedAddrsRef.current = new Set(savedVaults.map((s) => s.address.toLowerCase()))
-          if (!prev) return // first load is history, not breaking news
-          // One toast per new fill, oldest first so they queue in trade order.
-          // The toast queue paces the display; if a poll brings a real flood,
-          // everything past the first few is summarized in a single closer.
-          const fresh = list.filter(
-            (f) => !prev.has(fillKey(f)) && prevAddrs.has(f.address.toLowerCase()),
+    let pollTimeout = null
+    const load = async () => {
+      try {
+        const r = await getFills(savedVaults.map((s) => s.address), fillsHours, fillsLimit)
+        if (cancelled) return
+        const list = (r.fills || []).map((f) => ({
+          ...f,
+          vault: nameByAddr[f.address.toLowerCase()] || shortAddr(f.address),
+        }))
+        setFills(list)
+        const keys = new Set(list.map(fillKey))
+        const prev = seenFillsRef.current
+        seenFillsRef.current = keys
+        const prevAddrs = trackedAddrsRef.current
+        trackedAddrsRef.current = new Set(savedVaults.map((s) => s.address.toLowerCase()))
+        if (!prev) return // first load is history, not breaking news
+        // One toast per new fill, oldest first so they queue in trade order.
+        // The toast queue paces the display; if a poll brings a real flood,
+        // everything past the first few is summarized in a single closer.
+        const fresh = list.filter(
+          (f) => !prev.has(fillKey(f)) && prevAddrs.has(f.address.toLowerCase()),
+        )
+        const shown = fresh.slice(0, FILL_TOASTS_MAX)
+        for (const f of shown.reverse()) {
+          showToast(
+            'info',
+            `${f.vault} ${f.dir || (f.side === 'buy' ? 'Buy' : 'Sell')} ${fmtNum(f.sz)} ${coinLabel(f.coin)} @ ${fmtPrice(f.px)}`,
           )
-          const shown = fresh.slice(0, FILL_TOASTS_MAX)
-          for (const f of shown.reverse()) {
-            showToast(
-              'info',
-              `${f.vault} ${f.dir || (f.side === 'buy' ? 'Buy' : 'Sell')} ${fmtNum(f.sz)} ${coinLabel(f.coin)} @ ${fmtPrice(f.px)}`,
-            )
-          }
-          if (fresh.length > FILL_TOASTS_MAX) {
-            showToast('info', `…and ${fresh.length - FILL_TOASTS_MAX} more trades in the activity feed`)
-          }
-        })
-        .catch(() => {})
+        }
+        if (fresh.length > FILL_TOASTS_MAX) {
+          showToast('info', `…and ${fresh.length - FILL_TOASTS_MAX} more trades in the activity feed`)
+        }
+      } catch {
+        /* transient failure — retry on next poll */
+      }
+    }
     load()
-    const id = setInterval(load, FILLS_POLL_MS)
+    const scheduleNext = () => {
+      if (!cancelled) {
+        pollTimeout = setTimeout(scheduleNext, FILLS_POLL_MS)
+        load()
+      }
+    }
+    pollTimeout = setTimeout(scheduleNext, FILLS_POLL_MS)
     return () => {
       cancelled = true
-      clearInterval(id)
+      if (pollTimeout) clearTimeout(pollTimeout)
     }
   }, [savedVaults, showToast, fillsHours, fillsLimit, visible])
 
