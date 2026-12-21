@@ -567,6 +567,8 @@ export default function App() {
             onSubmitAddress(addr)
             setShowTopTraders(false)
           }}
+          selectedCoin={selectedCoin}
+          fills={fills}
         />
       )}
       {trade && (

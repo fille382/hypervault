@@ -131,6 +131,8 @@ export default function TopTraders({
   onFollow,
   onUnfollow,
   onView,
+  selectedCoin = null,
+  fills = [],
 }) {
   const [win, setWin] = useState('week') // MetaMask ranks by 7-day PnL; same default
   const [sort, setSort] = useState('pnl')
@@ -143,6 +145,7 @@ export default function TopTraders({
   const [profiles, setProfiles] = useState({}) // addr -> profile | 'loading' | 'error'
   const [reload, setReload] = useState(0) // bumped by the retry button
   const [now, setNow] = useState(() => Date.now()) // ticks so "updated Xm ago" stays honest
+  const [filterByCoin, setFilterByCoin] = useState(selectedCoin) // filter to traders active in this coin
   const reqRef = useRef(0)
   const pressOnBackdrop = useRef(false) // so a drag that ENDS on the overlay doesn't close it
 
@@ -276,6 +279,15 @@ export default function TopTraders({
               </option>
             ))}
           </select>
+          {selectedCoin && (
+            <button
+              className={`lb-chip${filterByCoin === selectedCoin ? ' active' : ''}`}
+              title={`Show only traders active in ${selectedCoin}`}
+              onClick={() => setFilterByCoin(filterByCoin === selectedCoin ? null : selectedCoin)}
+            >
+              {filterByCoin === selectedCoin ? '✓' : '○'} {selectedCoin}
+            </button>
+          )}
         </div>
 
         <div className="lb-scroll">
@@ -302,11 +314,25 @@ export default function TopTraders({
           ) : rows.length === 0 ? (
             <div className="lb-msg">No traders match these filters.</div>
           ) : (
-            rows.map((t) => {
-              const isFollowed = followed.has(t.address.toLowerCase())
-              const isActive = activeAddress && t.address.toLowerCase() === activeAddress.toLowerCase()
-              const m = metricFor(t)
-              return (
+            (() => {
+              // Filter traders by coin if a filter is active
+              const filtered = filterByCoin
+                ? rows.filter((t) =>
+                    fills.some(
+                      (f) =>
+                        f.address.toLowerCase() === t.address.toLowerCase() &&
+                        f.coin === filterByCoin,
+                    ),
+                  )
+                : rows
+              return filtered.length === 0 && filterByCoin ? (
+                <div className="lb-msg">No traders active in {filterByCoin} in the last 72 hours.</div>
+              ) : (
+                filtered.map((t) => {
+                  const isFollowed = followed.has(t.address.toLowerCase())
+                  const isActive = activeAddress && t.address.toLowerCase() === activeAddress.toLowerCase()
+                  const m = metricFor(t)
+                  return (
                 <div key={t.address}>
                   <div
                     className={`lb-row num${expanded === t.address ? ' expanded' : ''}`}
@@ -384,8 +410,10 @@ export default function TopTraders({
                     />
                   )}
                 </div>
+                )
+                })
               )
-            })
+            })()
           )}
           </div>
         </div>
