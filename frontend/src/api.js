@@ -27,6 +27,7 @@ const post = (path, body) =>
   }).then(handle)
 
 export const getHealth = () => fetch(API_BASE + '/api/health').then(handle)
+export const getQuota = () => fetch(API_BASE + '/api/quota').then(handle)
 export const getMeta = () => fetch(API_BASE + '/api/meta').then(handle)
 export const getVault = (address) => fetch(API_BASE + `/api/vault/${address}`).then(handle)
 export const getAccount = () => fetch(API_BASE + '/api/account').then(handle)

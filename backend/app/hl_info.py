@@ -65,6 +65,17 @@ class HLInfo:
         self._spent.append((now, weight))
         self._spent_total += weight
 
+    def get_quota_stats(self) -> dict:
+        """Return current quota usage for display in the UI."""
+        now = time.time()
+        while self._spent and now - self._spent[0][0] > 60:
+            self._spent_total -= self._spent.popleft()[1]
+        return {
+            "spent": self._spent_total,
+            "limit": READ_BUDGET_PER_MIN,
+            "percent": int((self._spent_total / READ_BUDGET_PER_MIN) * 100),
+        }
+
     async def _post(self, payload: dict) -> Any:
         self._spend(_REQUEST_WEIGHTS.get(payload.get("type"), _DEFAULT_WEIGHT))
         resp = await self._client.post("/info", json=payload)

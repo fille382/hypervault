@@ -226,6 +226,12 @@ async def health():
     }
 
 
+@app.get("/api/quota")
+async def quota():
+    """Return current API quota usage (read budget)."""
+    return info.get_quota_stats()
+
+
 async def _full_meta() -> dict:
     """Tradeable universe across the main dex AND HIP-3 builder dexes.
 

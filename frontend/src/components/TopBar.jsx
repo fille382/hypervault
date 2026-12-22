@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { fmtUsd, fmtSignedUsd } from '../format.js'
-import { getCandles } from '../api.js'
+import { getCandles, getQuota } from '../api.js'
 import BtcChart from './BtcChart.jsx'
 import AccountCard from './AccountCard.jsx'
 
@@ -48,6 +48,7 @@ export default function TopBar({
   const [acctOpen, setAcctOpen] = useState(false)
   const [showInstall, setShowInstall] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [quota, setQuota] = useState(null)
 
   const copyInstallCmd = () => {
     navigator.clipboard
@@ -75,6 +76,23 @@ export default function TopBar({
         .catch(() => {})
     load()
     const id = setInterval(load, 1_800_000) // refresh every 30 min
+    return () => {
+      cancelled = true
+      clearInterval(id)
+    }
+  }, [])
+
+  // Live API quota display — updated every 5 seconds.
+  useEffect(() => {
+    let cancelled = false
+    const load = () =>
+      getQuota()
+        .then((q) => {
+          if (!cancelled) setQuota(q)
+        })
+        .catch(() => {})
+    load()
+    const id = setInterval(load, 5000)
     return () => {
       cancelled = true
       clearInterval(id)
@@ -139,6 +157,16 @@ export default function TopBar({
             </div>
           </div>
         </button>
+      )}
+
+      {quota != null && (
+        <div
+          className={`quota-chip ${quota.percent >= 80 ? 'warning' : quota.percent >= 95 ? 'critical' : ''}`}
+          title={`API quota: ${quota.spent}/${quota.limit} weight used in the last minute`}
+        >
+          <div className="label">API quota</div>
+          <div className="val num">{quota.percent}%</div>
+        </div>
       )}
 
       <div className="topbar-spacer" />

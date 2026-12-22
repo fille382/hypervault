@@ -243,6 +243,39 @@ button {
 .btc-chip .val .neg {
   font-size: 12px;
 }
+/* API quota chip — shows usage % of Hyperliquid read budget. */
+.quota-chip {
+  text-align: right;
+  line-height: 1.15;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 4px 12px;
+  margin-left: 6px;
+}
+.quota-chip.warning {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+.quota-chip.critical {
+  border-color: var(--red);
+  color: var(--red);
+}
+.quota-chip .label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-faint);
+}
+.quota-chip.warning .label,
+.quota-chip.critical .label {
+  color: inherit;
+  opacity: 0.9;
+}
+.quota-chip .val {
+  font-weight: 600;
+  font-size: 13px;
+}
 
 /* Fullscreen BTC chart */
 .btc-modal {
