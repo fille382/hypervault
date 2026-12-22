@@ -221,19 +221,16 @@ export default function AccountPanel({
               if (el.scrollHeight - el.scrollTop - el.clientHeight < 60) onLoadMoreFills?.()
             }}
           >
-            {fills.reduce((rows, f, i) => {
-              // Stack partial fills from the same order: skip if the previous fill has
-              // the same address, hash, coin, side, and direction (partial fills only change px/sz).
-              const prev = fills[i - 1]
-              if (
-                prev &&
-                prev.address === f.address &&
-                prev.hash === f.hash &&
-                prev.coin === f.coin &&
-                prev.side === f.side &&
-                (prev.dir || '') === (f.dir || '')
-              ) {
-                return rows // skip this fill, it's already shown as part of the previous one
+            {fills.reduce((rows, f, i, arr) => {
+              // Stack partial fills from the same order: show only the first fill from each
+              // (address, hash, coin, side, direction) group — partial fills only change px/sz.
+              const tradeKey = `${f.address}|${f.hash}|${f.coin}|${f.side}|${f.dir || ''}`
+              const isFirstInTrade = !arr.slice(0, i).some((prev) => {
+                const prevKey = `${prev.address}|${prev.hash}|${prev.coin}|${prev.side}|${prev.dir || ''}`
+                return prevKey === tradeKey
+              })
+              if (!isFirstInTrade) {
+                return rows // skip this fill, already shown as part of the first fill from this trade
               }
               rows.push(
                 <div
